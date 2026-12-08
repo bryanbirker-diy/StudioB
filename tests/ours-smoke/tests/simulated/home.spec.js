@@ -65,9 +65,10 @@ test.describe('[simulated] Our Home — projects', () => {
     ));
     await page.goto(HOME_URL);
     await expect(page.getByText('Deck rebuild', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Done ✓/ }).click(); // Done is collapsed until opened (HOME-LIST-001)
 
     const order = await page.evaluate(() => {
-      const names = ['Dream sauna', 'Old fence', 'Roof quote', 'Deck rebuild', 'Done ✓'];
+      const names = ['Dream sauna', 'Old fence', 'Roof quote', 'Deck rebuild', 'Done ✓ ('];
       const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
       const seen = [];
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -76,7 +77,7 @@ test.describe('[simulated] Our Home — projects', () => {
       }
       return seen;
     });
-    expect(order).toEqual(['Deck rebuild', 'Roof quote', 'Dream sauna', 'Done ✓', 'Old fence']);
+    expect(order).toEqual(['Deck rebuild', 'Roof quote', 'Dream sauna', 'Done ✓ (', 'Old fence']);
     await expect(page.getByText('Old fence', { exact: true })).toHaveCSS('text-decoration-line', 'line-through');
     await expect(page.getByText('Deck rebuild', { exact: true })).toHaveCSS('text-decoration-line', 'none');
   });
@@ -142,7 +143,9 @@ test.describe('[simulated] Our Home — costs', () => {
     await expect(page.getByText('2 active projects')).toBeVisible();
     await expect(page.getByText(/est\. \$2,000/)).toBeVisible();
     await expect(page.getByText(/→ \$2,400 quoted/)).toBeVisible();
-    await expect(page.getByText(/9,000/)).toHaveCount(1); // only on the Done card itself, never in the bar
+    await expect(page.getByText(/9,000/)).toHaveCount(0); // not in the bar, and Done is collapsed
+    await page.getByRole('button', { name: /Done ✓/ }).click();
+    await expect(page.getByText(/9,000/)).toHaveCount(1); // only on the Done card itself
   });
 
   test('HOME-COST-002 AC3: no projects, no summary bar', async ({ page }) => {
