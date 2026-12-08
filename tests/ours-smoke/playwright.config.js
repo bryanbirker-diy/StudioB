@@ -25,7 +25,18 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Deploy gate: the smoke specs directly under tests/. This is what
+    // `npm test` (and so the deploy workflow) runs.
+    { name: 'chromium', testIgnore: /simulated[\\/]/, use: { ...devices['Desktop Chrome'] } },
+    // Regression specs that run against a SIMULATED backend (see
+    // tests/simulated/simulated-backend.js) — not real Firestore. The service
+    // worker is blocked so it can't serve the real Firebase files from cache.
+    // Run with `npm run test:simulated`. Not part of the deploy gate yet.
+    {
+      name: 'simulated-backend',
+      testMatch: /simulated[\\/].*\.spec\.js$/,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
+    },
   ],
   webServer: {
     command: `npx serve "${OURS_DIR}" -p ${PORT} --no-clipboard`,

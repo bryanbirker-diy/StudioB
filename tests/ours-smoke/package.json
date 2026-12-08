@@ -4,8 +4,10 @@
   "private": true,
   "description": "Playwright smoke tests for the ours app, run before deploys to prod.",
   "scripts": {
-    "test": "playwright test",
-    "test:headed": "playwright test --headed",
+    "test": "playwright test --project=chromium",
+    "test:headed": "playwright test --project=chromium --headed",
+    "test:simulated": "playwright test --project=simulated-backend",
+    "test:all": "playwright test",
     "report": "playwright show-report"
   },
   "devDependencies": {
