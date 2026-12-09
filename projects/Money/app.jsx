@@ -142,7 +142,7 @@ function Nav({ onAdd }) {
 
 function CategoryInfoModal({ onClose }) {
   return (
-    <div
+    <div className="modal-backdrop"
       style={{
         position: 'fixed', inset: 0, zIndex: 300,
         background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)',
@@ -871,7 +871,7 @@ function ExpenseSheet({ expense, memberNames, onSave, onDelete, onClose }) {
   const monthly = toMonthly(amount, cycle);
 
   return (
-    <div
+    <div className="modal-backdrop"
       style={{
         position: 'fixed', inset: 0, zIndex: 200,
         background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)',

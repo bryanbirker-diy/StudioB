@@ -537,7 +537,7 @@ function ChoreSheet({ chore, onSave, onDelete, onClose }) {
   });
 
   return (
-    <div style={{
+    <div className="modal-backdrop" style={{
       position: 'fixed', inset: 0, zIndex: 200,
       background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)',
       display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
@@ -862,7 +862,7 @@ function DataSheet({ chores, onImport, onClose }) {
   );
 
   return (
-    <div style={{
+    <div className="modal-backdrop" style={{
       position: 'fixed', inset: 0, zIndex: 200,
       background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)',
       display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
@@ -913,7 +913,7 @@ function DataSheet({ chores, onImport, onClose }) {
 
 function Modal({ title, onClose, children, maxWidth = 460 }) {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div style={{ background: 'var(--paper)', borderTop: '5px solid var(--navy)', borderRadius: 0, padding: '20px 18px 28px', width: '100%', maxWidth, maxHeight: '92vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <span style={{ fontFamily: 'var(--sans)', fontWeight: 900, fontSize: 20, color: 'var(--navy)', textTransform: 'uppercase', letterSpacing: '-0.02em' }}>{title}<span style={{ color: 'var(--accent)' }}>.</span></span>

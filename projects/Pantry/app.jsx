@@ -154,7 +154,7 @@ function CalendarMiniPreview({ start, end }) {
 // today and its right edge is today + WINDOW_MAX days; each step is one
 // calendar day. There is no separate start slider, days slider, or
 // date-entry field — the day count below the track is a display only.
-const PLAN_DAYS_MIN = 1;
+const PLAN_DAYS_MIN = 2; // PANTRY-PLN-001 AC6: the handles stop at a 2-day window
 const PLAN_DAYS_MAX = 15;
 const WINDOW_MAX = 74; // today .. today+74, enough room for a 60-day-out start plus a 15-day stretch
 
@@ -168,7 +168,7 @@ function DateRangePicker({ onStart, existingPlan }) {
   const today = new Date().toISOString().slice(0, 10);
   const existingDays = existingPlan ? daysBetween(existingPlan.start_date, existingPlan.end_date) : 7;
   const initStartOffset = existingPlan ? Math.max(0, daysBetween(today, existingPlan.start_date) - 1) : 0;
-  const initEndOffset   = Math.min(WINDOW_MAX, initStartOffset + existingDays - 1);
+  const initEndOffset   = Math.min(WINDOW_MAX, initStartOffset + Math.max(PLAN_DAYS_MIN, existingDays) - 1);
 
   const [startOffset, setStartOffset] = React.useState(initStartOffset);
   const [endOffset,   setEndOffset]   = React.useState(initEndOffset);
@@ -186,6 +186,16 @@ function DateRangePicker({ onStart, existingPlan }) {
   function changeEnd(v) {
     const next = Math.min(WINDOW_MAX, Math.max(v, startOffset, startOffset + (PLAN_DAYS_MIN - 1)));
     setEndOffset(Math.min(next, startOffset + (PLAN_DAYS_MAX - 1)));
+  }
+
+  // PANTRY-PLN-001 AC8: Shift+Arrow moves a handle 7 days (native range inputs
+  // only step 1); the same limits apply through changeStart/changeEnd.
+  function shiftStep(e, value, change) {
+    if (!e.shiftKey) return;
+    const dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    change(value + dir * 7);
   }
 
   function tryStart() {
@@ -243,9 +253,11 @@ function DateRangePicker({ onStart, existingPlan }) {
         <div className="dual-range-track" style={{ position: 'absolute', inset: 0 }}>
           <input type="range" min={0} max={WINDOW_MAX} value={startOffset}
             onChange={e => changeStart(Number(e.target.value))}
+            onKeyDown={e => shiftStep(e, startOffset, changeStart)}
             aria-label="Start date" style={{ zIndex: 3 }} />
           <input type="range" min={0} max={WINDOW_MAX} value={endOffset}
             onChange={e => changeEnd(Number(e.target.value))}
+            onKeyDown={e => shiftStep(e, endOffset, changeEnd)}
             aria-label="End date" style={{ zIndex: 4 }} />
         </div>
       </div>
@@ -516,6 +528,56 @@ function SlotSheet({ slot, recipes, plan, onAssign, onClose }) {
   );
 }
 
+// ── Away banner (EXPL-XMOD-001) ──────────────────────────────
+// Reads Our Exploring's trips cached on this device (Pantry has no trips
+// subscription) through the shared helper, so "Booked or later" means the
+// same thing here as in Exploring.
+const AWAY_KEY = 'pm_away_banner_done';
+function awayDoneKeys() {
+  try { return JSON.parse(localStorage.getItem(AWAY_KEY) || '[]'); } catch { return []; }
+}
+function AwayBanner({ plan, onUpdatePlan }) {
+  const T = window.OursTrips;
+  const [done, setDone] = React.useState(awayDoneKeys);
+  if (!T) return null;
+  const planKey = `${plan.start_date}_${plan.end_date}`;
+  const overlaps = T.tripsOverlapping(T.readCache().trips, plan.start_date, plan.end_date)
+    .filter(o => !done.includes(`${o.trip.id}:${planKey}`));
+  if (!overlaps.length) return null;
+  const { trip, days } = overlaps[0];
+  const key = `${trip.id}:${planKey}`;
+  function close() {
+    const next = [...done, key].slice(-40);
+    try { localStorage.setItem(AWAY_KEY, JSON.stringify(next)); } catch {}
+    setDone(next);
+  }
+  function markAway() {
+    const label = String(trip.name || 'Away').slice(0, 60);
+    onUpdatePlan({
+      ...plan,
+      slots: plan.slots.map(s => days.includes(s.date) && s.meal_type !== 'dessert' && (!s.status || s.status === 'empty')
+        ? { ...s, status: 'going_out', recipe_id: null, label }
+        : s),
+    });
+    close();
+  }
+  return (
+    <div data-testid="away-banner" style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap',
+      padding: '12px 14px', marginBottom: 16, border: '1px solid var(--terracotta)',
+      background: 'color-mix(in oklch, var(--accent) 8%, transparent)',
+    }}>
+      <div style={{ fontFamily: 'var(--pen)', fontSize: 14, color: 'var(--ink)' }}>
+        ✈ <strong>{trip.name}</strong> · {T.rangeLabel(days)}. You'll be away for {days.length === 1 ? 'that day' : 'those days'}.
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        <button className="btn btn-sm btn-clay" onClick={markAway}>Mark those meals Going out</button>
+        <button className="btn btn-sm btn-ghost" onClick={close} aria-label="Dismiss trip banner">Not now</button>
+      </div>
+    </div>
+  );
+}
+
 // ── PlanCalendar ──────────────────────────────────────────────
 function PlanCalendar({ plan, recipes, onUpdatePlan, onNewPlan, onNavigate }) {
   const [activeSlot,     setActiveSlot]     = React.useState(null);
@@ -585,6 +647,8 @@ function PlanCalendar({ plan, recipes, onUpdatePlan, onNewPlan, onNavigate }) {
           <button className="btn btn-sm btn-brown" onClick={() => onNavigate('grocery')}>Proceed to Grocery →</button>
         </div>
       </div>
+
+      <AwayBanner plan={plan} onUpdatePlan={onUpdatePlan} />
 
       {days.map(([date, slotsByType]) => {
         const dessertSlot    = slotsByType['dessert'];
