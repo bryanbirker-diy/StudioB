@@ -176,9 +176,62 @@ function ProductIcon({ letter, color, border }) {
   );
 }
 
-function ProductCard({ product, index, stats, onClick }) {
+// Our Exploring's line on the hub (EXPL-HUB-001, EXPL-MEM-002): worked out by
+// the same helper Exploring uses (shared/exploring-status.js). Shows the cached
+// copy at once, then refreshes it from Firestore once.
+function readExploringStatus(trips, meta) {
+  const T = window.OursTrips;
+  if (!T) return null;
+  const memory = T.onThisDay(trips);
+  let dismissed = false;
+  try { dismissed = !!memory && localStorage.getItem('ex_otd_dismissed') === `${T.today()}:${memory.trip.id}`; } catch (e) {}
+  return {
+    line: T.hubLine(trips, meta),
+    memory: memory && !dismissed ? `${T.yearsAgoLabel(memory.years)}: ${memory.trip.name}` : null,
+  };
+}
+function useExploringStatus(household) {
+  const T = window.OursTrips;
+  const [status, setStatus] = React.useState(() => {
+    if (!T) return null;
+    const c = T.readCache();
+    return readExploringStatus(c.trips, c.meta);
+  });
+  const householdId = household && household.id;
+  React.useEffect(() => {
+    if (!T || !householdId || typeof db === 'undefined') return;
+    let live = true;
+    Promise.all([
+      db.collection(`households/${householdId}/trips`).get(),
+      db.doc(`households/${householdId}/meta/exploring`).get(),
+    ]).then(([tripsSnap, metaSnap]) => {
+      const trips = tripsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const meta = metaSnap.exists ? metaSnap.data() : {};
+      try {
+        localStorage.setItem(T.TRIPS_KEY, JSON.stringify(trips));
+        localStorage.setItem(T.META_KEY, JSON.stringify({
+          spotlightTripId: meta.spotlightTripId || null, finishedTripId: meta.finishedTripId || null,
+          usualPrep: Array.isArray(meta.usualPrep) ? meta.usualPrep : null,
+        }));
+      } catch (e) {}
+      if (live) setStatus(readExploringStatus(trips, meta));
+    }).catch(() => { /* keep the cached line */ });
+    return () => { live = false; };
+  }, [householdId]);
+  return status;
+}
+
+function ProductCard({ product, index, stats, exploring, onClick }) {
   const statusLine = React.useMemo(() => {
     if (!product.live) return 'Coming soon';
+    if (product.id === 'exploring' && exploring) {
+      return (
+        <span data-testid="exploring-status">
+          {exploring.line}
+          {exploring.memory && <span data-testid="exploring-memory" style={{ display: 'block', marginTop: 2 }}>{exploring.memory}</span>}
+        </span>
+      );
+    }
     if (product.id === 'pantry' && stats) {
       const parts = [];
       if (stats.filled !== undefined) parts.push(`${stats.filled}/${stats.total} meals set`);
@@ -192,7 +245,7 @@ function ProductCard({ product, index, stats, onClick }) {
       ));
     }
     return null;
-  }, [product, stats]);
+  }, [product, stats, exploring]);
 
   return (
     <div
@@ -832,6 +885,7 @@ function SettingsView({ user, household }) {
 // ─── Center column content ────────────────────────────────────────────────
 
 function CenterColumn({ stats, user, household }) {
+  const exploring = useExploringStatus(household);
   const [comingSoon, setComingSoon] = React.useState(null);
   const [activeTab,  setActiveTab]  = React.useState('home');
 
@@ -911,6 +965,7 @@ function CenterColumn({ stats, user, household }) {
               product={p}
               index={i}
               stats={p.id === 'pantry' ? stats : null}
+              exploring={p.id === 'exploring' ? exploring : null}
               onClick={() => handleCardClick(p)}
             />
           ))}

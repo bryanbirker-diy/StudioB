@@ -140,20 +140,21 @@
       }
     } catch (e) { console.warn('plan migration:', e); }
 
-    // Pantry — pantry inventory
+    // Pantry — staples / on-hand / extras lists (AUTH-HH-004). Pantry keeps
+    // them as one object in pm_pantry_v2 (pm_pantry on older builds) and reads
+    // households/{id}/meta/pantry. Only fill that record if the household has
+    // none yet, so one device can't overwrite lists another member already keeps.
     try {
-      const items = JSON.parse(localStorage.getItem('pm_pantry') || '[]');
-      if (items.length > 0) {
-        const batch = db.batch();
-        items.forEach(item => {
-          const id = item.id || db.collection('_').doc().id;
-          batch.set(
-            db.doc(`households/${householdId}/pantryItems/${id}`),
-            { ...item, _migrated: true },
-            { merge: true }
-          );
-        });
-        writes.push(batch.commit());
+      const raw = localStorage.getItem('pm_pantry_v2') || localStorage.getItem('pm_pantry');
+      const lists = raw ? JSON.parse(raw) : null;
+      const pick = k => (lists && Array.isArray(lists[k]) ? lists[k] : []);
+      const pantry = { staples: pick('staples'), onHand: pick('onHand'), extras: pick('extras') };
+      if (pantry.staples.length || pantry.onHand.length || pantry.extras.length) {
+        const ref = db.doc(`households/${householdId}/meta/pantry`);
+        writes.push(ref.get().then(snap => {
+          if (snap.exists) return null;
+          return ref.set({ ...pantry, _migrated: true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        }));
       }
     } catch (e) { console.warn('pantry migration:', e); }
 
