@@ -76,3 +76,57 @@ async function deleteTrip(householdId, tripId) {
     await tripsRef(householdId).doc(tripId).delete();
   }
 }
+
+// ─── Household meta: spotlight pointer + usual prep list ───────────────────
+// households/{id}/meta/exploring { spotlightTripId, finishedTripId, usualPrep }
+// usualPrep null means the household has never edited it (starter list applies).
+
+const EXPLORING_META_KEY = 'ex_meta';
+
+function exploringMetaRef(householdId) {
+  return db.doc(`households/${householdId}/meta/exploring`);
+}
+
+function normalizeExploringMeta(m) {
+  return {
+    spotlightTripId: (m && m.spotlightTripId) || null,
+    finishedTripId:  (m && m.finishedTripId)  || null,
+    usualPrep:       m && Array.isArray(m.usualPrep) ? m.usualPrep : null,
+  };
+}
+
+function loadExploringMetaLocal() {
+  try { return normalizeExploringMeta(JSON.parse(localStorage.getItem(EXPLORING_META_KEY) || '{}')); }
+  catch { return normalizeExploringMeta(null); }
+}
+
+function saveExploringMetaLocal(meta) {
+  try { localStorage.setItem(EXPLORING_META_KEY, JSON.stringify(normalizeExploringMeta(meta))); } catch {}
+}
+
+function subscribeExploringMeta(householdId, onUpdate) {
+  if (!householdId) return () => {};
+  return exploringMetaRef(householdId).onSnapshot(
+    snap => {
+      const meta = normalizeExploringMeta(snap.exists ? snap.data() : null);
+      saveExploringMetaLocal(meta);
+      onUpdate(meta);
+    },
+    err => console.error('exploring meta snapshot error:', err)
+  );
+}
+
+// Writes the spotlight pointer and every trip it touches in one batch, so a
+// swap can't leave two trips in the spotlight. `patches` is { tripId: changes }.
+async function saveSpotlightChange(householdId, patches, meta) {
+  if (!householdId) return;
+  const ts = firebase.firestore.FieldValue.serverTimestamp();
+  const batch = db.batch();
+  Object.keys(patches || {}).forEach(id => {
+    batch.update(tripsRef(householdId).doc(id), { ...patches[id], updatedAt: ts });
+  });
+  if (meta && Object.keys(meta).length) {
+    batch.set(exploringMetaRef(householdId), { ...meta, updatedAt: ts }, { merge: true });
+  }
+  await batch.commit();
+}

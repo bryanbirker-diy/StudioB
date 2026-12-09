@@ -4,7 +4,7 @@
 // Bump this on every deploy that changes a same-origin file. Because the fetch
 // handler is cache-first, returning PWA users only pick up new code when the
 // cache name changes (the activate handler then deletes the old cache).
-const CACHE = 'ours-v25';
+const CACHE = 'ours-v26';
 
 // Files to pre-cache (app shell)
 const PRECACHE = [
@@ -15,6 +15,7 @@ const PRECACHE = [
   '/firebase-auth.jsx',
   '/visual-viewport.js',
   '/shared/theme.css',
+  '/shared/exploring-status.js',
   '/projects/Pantry/',
   '/projects/Pantry/index.html',
   '/projects/Pantry/store.js',

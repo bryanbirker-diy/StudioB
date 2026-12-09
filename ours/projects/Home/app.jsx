@@ -474,7 +474,7 @@ function ProjectSheet({ project, focus, onFocus, onUnfocus, onSave, onDelete, on
   };
 
   return (
-    <div
+    <div className="modal-backdrop"
       style={{
         position: 'fixed', inset: 0, zIndex: 200,
         background: 'oklch(21% 0.045 262 / 0.55)', backdropFilter: 'blur(4px)',
@@ -1111,7 +1111,7 @@ function FocusInvite({ onPick }) {
 
 function FocusPicker({ projects, onPick, onClose }) {
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 210, background: 'oklch(21% 0.045 262 / 0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 210, background: 'oklch(21% 0.045 262 / 0.55)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div role="dialog" aria-label="Pick our focus" style={{ background: 'var(--paper)', borderTop: '5px solid var(--navy)', padding: '20px 18px 30px', width: '100%', maxWidth: 500, maxHeight: '80vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <span style={{ fontFamily: 'var(--hand)', fontWeight: 700, fontSize: 20, color: 'var(--ink)' }}>Pick our focus</span>
